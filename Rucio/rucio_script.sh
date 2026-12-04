@@ -94,7 +94,9 @@ echo "Running for site: $site"
 # --- Configure directories based on site ---
 case "$site" in
     bnl)
-        job_dir="/usatlas/u/qlei/test/Rucio/"
+        # On GPFS, not the home directory: a run downloads about 16 GB, which
+        # exhausts the home quota and makes the EVNT/TRUTH3 jobs beside it fail.
+        job_dir="/atlasgpfs01/usatlas/data/qlei/test/Rucio/"
         dir_mount="/atlasgpfs01/usatlas/data/"
         output_dir="/atlasgpfs01/usatlas/data/qlei/logs/Rucio/${curr_time}/"
         container_el9 "$job_dir" "$dir_mount" "$output_dir" "$download_ID"
