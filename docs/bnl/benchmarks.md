@@ -11,9 +11,7 @@ shell scripts checked into this repo and a crontab installed on the host.
 
 The pipeline runs:
 
-- **Every 6 hours** (cron schedule: `0 */6 * * *`). Each `-rntuple` job starts
-  at the same time as its TTree twin, so the pair runs under the same load; each
-  format has its own working directory, so they do not share files.
+- **Every 6 hours** (cron schedule: `0 */6 * * *`)
 
 There's no pull-request trigger and no manual dispatch equivalent — those are
 GitHub Actions concepts, and BNL has no CI system in the loop.
@@ -39,9 +37,6 @@ The crontab runs 15 jobs, all on a 6-hour cadence:
 | `eventloop-columnar-rntuple` | `./NTuple_Hist/event_loop/BNL/columnar/run_eventloop_arrays.sh rntuple`   | `eventloop_arrays_rntuple.log`   | Event loop (columnar, RNTuple)            |
 | `eventloop-standard-rntuple` | `./NTuple_Hist/event_loop/BNL/standard/run_eventloop_noarrays.sh rntuple` | `eventloop_noarrays_rntuple.log` | Event loop (standard, RNTuple)            |
 | `fastframes-rntuple`         | `./NTuple_Hist/fastframes/BNL/run_fastframes.sh rntuple`                  | `fastframes_rntuple.log`         | NTuple to histogram (FastFrames, RNTuple) |
-
-The four `-rntuple` jobs are twins of the jobs above them; see
-[RNTuple variants](#rntuple-variants).
 
 ## Workflow Steps
 
@@ -327,28 +322,3 @@ directory, so the two jobs never share files.
 All the jobs that use `StatAnalysis,0.7.3` run on its Python 3.10, which has no
 `datetime.UTC` (Python 3.11+); the EventLoop payloads use
 `datetime.timezone.utc` for that reason.
-
-#### What the first runs showed
-
-Run times from the first runs at BNL (2026-11-23), each processing all
-18,304,905 events. FastFrames' two output histograms matched exactly (same
-entries and the same integral). For coffea and EventLoop the full-dataset
-histograms were not compared; a 100,000-event check of the EventLoop readers
-gave identical weighted sums for TTree and RNTuple.
-
-| Job                  | TTree  | RNTuple | Note                                                                  |
-| -------------------- | ------ | ------- | --------------------------------------------------------------------- |
-| `coffea`             | 404 s  | 63 s    | dask-awkward against virtual-array mode: not a pure format comparison |
-| `eventloop-columnar` | 710 s  | 1076 s  | the TTree job binds buffers once with `SetBranchAddress`              |
-| `eventloop-standard` | 2849 s | 1084 s  | both read fields by name on every event                               |
-| `fastframes`         | 323 s  | 172 s   |                                                                       |
-
-The columnar EventLoop pair is the one where RNTuple is slower.
-`SetBranchAddress` binds C++ buffers once and has almost no per-event cost, and
-the RNTuple reader has no equivalent: every `entry[token]` call crosses into
-Python for each event. Where both formats read fields by name per event (the
-standard pair), RNTuple is about 2.6 times faster. The two formats' inputs are
-also compressed differently (the RNTuple files are about 0.29 times the size),
-so a size or I/O comparison is not a pure format comparison either; see the
-[conversion page](../workflows/rntuple-conversion.md#what-to-expect). These are
-single runs, so treat them as indicative.
