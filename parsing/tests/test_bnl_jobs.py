@@ -17,6 +17,7 @@ FASTFRAMES_BNL = REPO_ROOT / "NTuple_Hist" / "fastframes" / "BNL"
 CONVERSION = REPO_ROOT / "NTuple_Hist" / "rntuple_conversion"
 EVENT_LOOP_BNL = REPO_ROOT / "NTuple_Hist" / "event_loop" / "BNL"
 CRONTAB_BNL = REPO_ROOT / "CrontabFiles" / "crontab_bnl.txt"
+RUCIO = REPO_ROOT / "Rucio"
 DATASET_DIR_BNL = COFFEA_BNL / "single_campaign_mc20e_dataset_runnable"
 RNTUPLE_DATASET_DIR = (
     "/atlasgpfs01/usatlas/data/qlei/"
@@ -694,4 +695,29 @@ class TestFastFramesRNTupleTwin:
         # See the matching coffea test: the pair must run under the same load.
         assert cron_schedule("fastframes/BNL/crontab_fastframes.sh") == cron_schedule(
             "fastframes/BNL/crontab_fastframes_rntuple.sh"
+        )
+
+
+class TestRucioDownloadDirectory:
+    def bnl_job_dir_of_the_script(self):
+        text = (RUCIO / "rucio_script.sh").read_text()
+        match = re.search(r'bnl\)\s+(?:#[^\n]*\s+)*job_dir="([^"]+)"', text)
+        assert match, "rucio_script.sh has no bnl job_dir"
+        return match.group(1)
+
+    def job_dir_of_the_wrapper(self):
+        text = (RUCIO / "cron_rucio_bnl.sh").read_text()
+        match = re.search(r'^readonly job_dir="([^"]+)"', text, re.M)
+        assert match, "cron_rucio_bnl.sh has no job_dir"
+        return match.group(1)
+
+    def test_the_download_goes_to_gpfs_not_the_home_quota(self):
+        # A Rucio run writes about 16 GB into its working directory. In the home
+        # directory (a 23.5 GB quota) that starved the EVNT and TRUTH3 jobs
+        # running beside it, which then died with "Disk quota exceeded".
+        assert self.bnl_job_dir_of_the_script().startswith("/atlasgpfs01/")
+
+    def test_the_wrapper_cleans_the_directory_the_job_writes_to(self):
+        assert self.job_dir_of_the_wrapper().rstrip("/") == (
+            self.bnl_job_dir_of_the_script().rstrip("/")
         )
